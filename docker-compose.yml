@@ -4,59 +4,59 @@ services:
   app:
     build: 
       context: .
-      # Зверніться до етапу RUNNER у вашому Dockerfile 
-      # (це допомагає створити легший образ)
+      # Refer to the RUNNER stage in your Dockerfile 
+      # (this helps create a lighter image)
       target: runner
     image: sveltekit-app-prod:latest
     container_name: sveltekit_app
-    restart: always # Автоматичний перезапуск у разі збою
+    restart: always # Automatic restart on failure
     
-    # Використовуємо внутрішню мережу Docker.
-    # Nginx буде звертатися до нього по порту 3000.
+    # Use internal Docker network.
+    # Nginx will access it on port 3000.
     expose: 
       - "3000" 
       
-    # Прив'язка тому для зберігання файлу SQLite
+    # Volume binding for SQLite file storage
     volumes:
-      # Змінити шлях на хості Armbian
+      # Change path on the Armbian host
       - ./data/sqlite:/app/data 
       
     environment:
-      # Вказуємо адаптеру Node.js, що ми у продакшн-середовищі
+      # Tell Node.js adapter we are in a production environment
       NODE_ENV: production
     
-    # Створюємо зовнішню мережу, до якої буде підключений Nginx
+    # Create an external network for Nginx connection
     networks:
       - webnet
 
   # === 2. NGINX PROXY SERVICE ===
   nginx:
-    image: nginx:stable-alpine # Легкий образ для ARM, часто має Brotli
+    image: nginx:stable-alpine # Lightweight image for ARM, often has Brotli
     container_name: nginx_proxy
     restart: always
     
-    # Відкриваємо зовнішні порти Armbian (80 для HTTP, 443 для HTTPS)
+    # Expose external Armbian ports (80 for HTTP, 443 for HTTPS)
     ports:
       - "80:80"
       #- "443:443" 
       
-    # Залежність: Nginx повинен запускатися після app
+    # Dependency: Nginx must start after app
     depends_on:
       - app
       
     volumes:
-      # Монтуємо спеціальний конфігураційний файл Nginx
+      # Mount custom Nginx configuration file
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       
-      # Монтуємо статичні активи SvelteKit. Це потрібно Nginx для обслуговування 
-      # файлів client (JS, CSS, .br, .gz)
+      # Mount SvelteKit static assets. Needed by Nginx to serve 
+      # client files (JS, CSS, .br, .gz)
       - ./build/client:/usr/share/nginx/html/client:ro 
       
     networks:
       - webnet
 
-# === МЕРЕЖА ТА ТОМИ ===
+# === NETWORK AND VOLUMES ===
 networks:
-  # Внутрішня мережа для спілкування контейнерів
+  # Internal network for container communication
   webnet:
     driver: bridge
