@@ -1,0 +1,62 @@
+# docker-compose.yml
+services:
+  # === 1. SVELTEKIT APPLICATION SERVICE ===
+  app:
+    build: 
+      context: .
+      # Зверніться до етапу RUNNER у вашому Dockerfile 
+      # (це допомагає створити легший образ)
+      target: runner
+    image: sveltekit-app-prod:latest
+    container_name: sveltekit_app
+    restart: always # Автоматичний перезапуск у разі збою
+    
+    # Використовуємо внутрішню мережу Docker.
+    # Nginx буде звертатися до нього по порту 3000.
+    expose: 
+      - "3000" 
+      
+    # Прив'язка тому для зберігання файлу SQLite
+    volumes:
+      # Змінити шлях на хості Armbian
+      - ./data/sqlite:/app/data 
+      
+    environment:
+      # Вказуємо адаптеру Node.js, що ми у продакшн-середовищі
+      NODE_ENV: production
+    
+    # Створюємо зовнішню мережу, до якої буде підключений Nginx
+    networks:
+      - webnet
+
+  # === 2. NGINX PROXY SERVICE ===
+  nginx:
+    image: nginx:stable-alpine # Легкий образ для ARM, часто має Brotli
+    container_name: nginx_proxy
+    restart: always
+    
+    # Відкриваємо зовнішні порти Armbian (80 для HTTP, 443 для HTTPS)
+    ports:
+      - "80:80"
+      #- "443:443" 
+      
+    # Залежність: Nginx повинен запускатися після app
+    depends_on:
+      - app
+      
+    volumes:
+      # Монтуємо спеціальний конфігураційний файл Nginx
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      
+      # Монтуємо статичні активи SvelteKit. Це потрібно Nginx для обслуговування 
+      # файлів client (JS, CSS, .br, .gz)
+      - ./build/client:/usr/share/nginx/html/client:ro 
+      
+    networks:
+      - webnet
+
+# === МЕРЕЖА ТА ТОМИ ===
+networks:
+  # Внутрішня мережа для спілкування контейнерів
+  webnet:
+    driver: bridge
